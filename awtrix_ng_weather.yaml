@@ -1,0 +1,183 @@
+blueprint:
+  name: AWTRIX NG Wetter (TC001)
+  description: >
+    Zeigt Wetter-Icon, aktuelle Temperatur (aus einer HA-Entität),
+    15-Stunden-Vorhersage als Farbpixel und Mondphase auf AWTRIX NG (32x8).
+  domain: automation
+  input:
+    temp_entity:
+      name: Temperatur-Entität
+      description: Sensor für die aktuelle Außentemperatur
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: temperature
+    weather_entity:
+      name: Wetterdienst
+      description: weather.* Entität (muss stündliche Vorhersage unterstützen)
+      selector:
+        entity:
+          filter:
+            - domain: weather
+    mqtt_prefix:
+      name: MQTT-Präfix der Uhr
+      default: awtrixNG
+      selector:
+        text:
+    app_name:
+      name: App-Name
+      default: weather
+      selector:
+        text:
+    update_minutes:
+      name: Aktualisierung (Minuten)
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 30
+          mode: box
+    stale_minutes:
+      name: Veraltet-Markierung nach (Minuten)
+      description: Danach zeigt die Uhr einen dunkelroten Rahmen
+      default: 20
+      selector:
+        number:
+          min: 5
+          max: 120
+          mode: box
+    icon_clear:
+      name: Icon klar
+      default: "53386"
+      selector: {text: {}}
+    icon_partly:
+      name: Icon teilweise bewölkt
+      default: "2286"
+      selector: {text: {}}
+    icon_cloudy:
+      name: Icon bedeckt
+      default: "53384"
+      selector: {text: {}}
+    icon_fog:
+      name: Icon Nebel
+      default: "17055"
+      selector: {text: {}}
+    icon_rain:
+      name: Icon Regen
+      default: "2720"
+      selector: {text: {}}
+    icon_showers:
+      name: Icon Schauer/Starkregen
+      default: "49300"
+      selector: {text: {}}
+    icon_snow:
+      name: Icon Schnee/Hagel
+      default: "2289"
+      selector: {text: {}}
+    icon_thunder:
+      name: Icon Gewitter
+      default: "29839"
+      selector: {text: {}}
+    icon_unknown:
+      name: Icon unbekannt/Wind
+      default: "36637"
+      selector: {text: {}}
+    moon_icons:
+      name: Mond-Icons (8 IDs, Neumond bis abnehmende Sichel)
+      description: Kommagetrennt. Reihenfolge bei Bedarf anpassen.
+      default: "2318,2319,2320,2321,2314,2315,2316,2317"
+      selector: {text: {}}
+
+mode: single
+max_exceeded: silent
+
+variables:
+  temp_entity: !input temp_entity
+  weather_entity: !input weather_entity
+  prefix: !input mqtt_prefix
+  app_name: !input app_name
+  update_minutes: !input update_minutes
+  stale_minutes: !input stale_minutes
+  i_clear: !input icon_clear
+  i_partly: !input icon_partly
+  i_cloudy: !input icon_cloudy
+  i_fog: !input icon_fog
+  i_rain: !input icon_rain
+  i_showers: !input icon_showers
+  i_snow: !input icon_snow
+  i_thunder: !input icon_thunder
+  i_unknown: !input icon_unknown
+  moon_icons: !input moon_icons
+
+trigger:
+  - platform: time_pattern
+    minutes: "/1"
+  - platform: state
+    entity_id: !input temp_entity
+  - platform: homeassistant
+    event: start
+
+condition:
+  - condition: template
+    value_template: >
+      {{ states(temp_entity) | is_number and
+         (trigger.platform != 'time_pattern' or
+          (now().minute % (update_minutes | int(5))) == 0) }}
+
+action:
+  - action: weather.get_forecasts
+    target:
+      entity_id: !input weather_entity
+    data:
+      type: hourly
+    response_variable: fc
+    continue_on_error: true
+
+  - action: mqtt.publish
+    data:
+      topic: "{{ prefix }}/cmd/apps/pushed/{{ app_name }}"
+      qos: 0
+      retain: false
+      payload: >-
+        {% macro col(t) -%}
+          {%- if t < -10 -%}#8000FF
+          {%- elif t < 0 -%}#2020FF
+          {%- elif t < 8 -%}#00AAFF
+          {%- elif t < 18 -%}#00DD55
+          {%- elif t < 25 -%}#FFFF00
+          {%- elif t < 30 -%}#FF8800
+          {%- else -%}#FF0000
+          {%- endif -%}
+        {%- endmacro %}
+        {% set cur = states(temp_entity) | float(0) %}
+        {% set st = states(weather_entity) %}
+        {% set icon_map = {
+          'sunny': i_clear, 'clear-night': i_clear,
+          'partlycloudy': i_partly, 'cloudy': i_cloudy,
+          'fog': i_fog, 'rainy': i_rain, 'pouring': i_showers,
+          'snowy': i_snow, 'snowy-rainy': i_snow, 'hail': i_snow,
+          'lightning': i_thunder, 'lightning-rainy': i_thunder
+        } %}
+        {% set w_icon = icon_map.get(st, i_unknown) %}
+        {% set moons = moon_icons.split(',') | map('trim') | list %}
+        {% set age = ((as_timestamp(now()) - 947182440) / 86400) % 29.530588853 %}
+        {% set m_idx = ((age / 29.530588853 * 8) | round(0) | int) % 8 %}
+        {% set fl = (fc[weather_entity]['forecast'] if fc is defined and fc
+                     and weather_entity in fc else [])[:15] %}
+        {% set ns = namespace(d=[]) %}
+        {% for f in fl %}
+          {% set ns.d = ns.d + [['pixel', 8 + loop.index0, 7,
+                                 col(f.temperature | float(0)) | trim]] %}
+        {% endfor %}
+        {{ {
+          'text': (cur | round(0) | int) | string,
+          'textColor': col(cur) | trim,
+          'icons': [
+            {'icon': w_icon, 'x': 0, 'y': 0},
+            {'icon': moons[m_idx], 'x': 24, 'y': 0}
+          ],
+          'draw': ns.d,
+          'lifetimeMs': (stale_minutes | int(20)) * 60000,
+          'lifetimeExpiry': 'mark'
+        } | to_json }}
