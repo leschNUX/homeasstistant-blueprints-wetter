@@ -2,92 +2,197 @@ blueprint:
   name: AWTRIX NG Wetter (TC001)
   description: >
     Zeigt Wetter-Icon, aktuelle Temperatur (aus einer HA-Entität),
-    15-Stunden-Vorhersage als Farbpixel und Mondphase auf AWTRIX NG (32x8).
+    Stundenvorhersage als Farbpixel und Mondphase auf AWTRIX NG (32x8).
   domain: automation
   input:
-    temp_entity:
-      name: Temperatur-Entität
-      description: Sensor für die aktuelle Außentemperatur
-      selector:
-        entity:
-          filter:
-            - domain: sensor
-              device_class: temperature
-    weather_entity:
-      name: Wetterdienst
-      description: weather.* Entität (muss stündliche Vorhersage unterstützen)
-      selector:
-        entity:
-          filter:
-            - domain: weather
-    mqtt_prefix:
-      name: MQTT-Präfix der Uhr
-      default: awtrixNG
-      selector:
-        text:
-    app_name:
-      name: App-Name
-      default: weather
-      selector:
-        text:
-    update_minutes:
-      name: Aktualisierung (Minuten)
-      default: 5
-      selector:
-        number:
-          min: 1
-          max: 30
-          mode: box
-    stale_minutes:
-      name: Veraltet-Markierung nach (Minuten)
-      description: Danach zeigt die Uhr einen dunkelroten Rahmen
-      default: 20
-      selector:
-        number:
-          min: 5
-          max: 120
-          mode: box
-    icon_clear:
-      name: Icon klar
-      default: "53386"
-      selector: {text: {}}
-    icon_partly:
-      name: Icon teilweise bewölkt
-      default: "2286"
-      selector: {text: {}}
-    icon_cloudy:
-      name: Icon bedeckt
-      default: "53384"
-      selector: {text: {}}
-    icon_fog:
-      name: Icon Nebel
-      default: "17055"
-      selector: {text: {}}
-    icon_rain:
-      name: Icon Regen
-      default: "2720"
-      selector: {text: {}}
-    icon_showers:
-      name: Icon Schauer/Starkregen
-      default: "49300"
-      selector: {text: {}}
-    icon_snow:
-      name: Icon Schnee/Hagel
-      default: "2289"
-      selector: {text: {}}
-    icon_thunder:
-      name: Icon Gewitter
-      default: "29839"
-      selector: {text: {}}
-    icon_unknown:
-      name: Icon unbekannt/Wind
-      default: "36637"
-      selector: {text: {}}
-    moon_icons:
-      name: Mond-Icons (8 IDs, Neumond bis abnehmende Sichel)
-      description: Kommagetrennt. Reihenfolge bei Bedarf anpassen.
-      default: "2318,2319,2320,2321,2314,2315,2316,2317"
-      selector: {text: {}}
+    basis:
+      name: Grundeinstellungen
+      icon: mdi:cog
+      collapsed: false
+      input:
+        temp_entity:
+          name: Temperatur-Entität
+          description: Sensor für die aktuelle Außentemperatur
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: temperature
+        weather_entity:
+          name: Wetterdienst
+          description: weather.* Entität (muss stündliche Vorhersage unterstützen)
+          selector:
+            entity:
+              filter:
+                - domain: weather
+        mqtt_prefix:
+          name: MQTT-Präfix der Uhr
+          default: awtrixNG
+          selector:
+            text:
+        app_name:
+          name: App-Name
+          default: weather
+          selector:
+            text:
+        update_minutes:
+          name: Aktualisierung (Minuten)
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 30
+              mode: box
+        stale_minutes:
+          name: Veraltet-Markierung nach (Minuten)
+          description: Danach zeigt die Uhr einen dunkelroten Rahmen
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 120
+              mode: box
+    anzeige:
+      name: Anzeige und Layout
+      icon: mdi:monitor-dashboard
+      collapsed: true
+      input:
+        unit_mode:
+          name: Einheit hinter der Temperatur
+          default: "°C"
+          selector:
+            select:
+              options:
+                - label: Keine
+                  value: none
+                - label: "°"
+                  value: "°"
+                - label: "°C"
+                  value: "°C"
+                - label: C
+                  value: C
+        text_offset_x:
+          name: Text-Verschiebung X (Pixel)
+          description: Negativ = nach links, positiv = nach rechts
+          default: 0
+          selector:
+            number:
+              min: -16
+              max: 16
+              mode: box
+        show_weather_icon:
+          name: Wetter-Icon anzeigen
+          default: true
+          selector:
+            boolean:
+        weather_icon_x:
+          name: Wetter-Icon Position X
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 24
+              mode: box
+        show_moon:
+          name: Mondphase anzeigen
+          default: true
+          selector:
+            boolean:
+        moon_icon_x:
+          name: Mond-Icon Position X
+          default: 24
+          selector:
+            number:
+              min: 0
+              max: 24
+              mode: box
+        forecast_hours:
+          name: Anzahl Vorhersage-Pixel (0 = aus)
+          default: 15
+          selector:
+            number:
+              min: 0
+              max: 32
+              mode: box
+        forecast_start_x:
+          name: Vorhersage Start X
+          default: 8
+          selector:
+            number:
+              min: 0
+              max: 31
+              mode: box
+        forecast_y:
+          name: Vorhersage Zeile Y
+          default: 7
+          selector:
+            number:
+              min: 0
+              max: 7
+              mode: box
+    farben:
+      name: Temperaturfarben
+      icon: mdi:palette
+      collapsed: true
+      input:
+        thresholds:
+          name: Schwellwerte (°C, aufsteigend, kommagetrennt)
+          description: N Schwellen ergeben N+1 Farben
+          default: "-10,0,8,18,25,30"
+          selector:
+            text:
+        colors:
+          name: Farben (Hex, kommagetrennt)
+          description: Eine Farbe mehr als Schwellwerte, von kalt nach warm
+          default: "#8000FF,#2020FF,#00AAFF,#00DD55,#FFFF00,#FF8800,#FF0000"
+          selector:
+            text:
+    icons:
+      name: Icon-IDs
+      icon: mdi:image-multiple
+      collapsed: true
+      input:
+        icon_clear:
+          name: Icon klar
+          default: "53386"
+          selector: {text: {}}
+        icon_partly:
+          name: Icon teilweise bewölkt
+          default: "2286"
+          selector: {text: {}}
+        icon_cloudy:
+          name: Icon bedeckt
+          default: "53384"
+          selector: {text: {}}
+        icon_fog:
+          name: Icon Nebel
+          default: "17055"
+          selector: {text: {}}
+        icon_rain:
+          name: Icon Regen
+          default: "2720"
+          selector: {text: {}}
+        icon_showers:
+          name: Icon Schauer/Starkregen
+          default: "49300"
+          selector: {text: {}}
+        icon_snow:
+          name: Icon Schnee/Hagel
+          default: "2289"
+          selector: {text: {}}
+        icon_thunder:
+          name: Icon Gewitter
+          default: "29839"
+          selector: {text: {}}
+        icon_unknown:
+          name: Icon unbekannt/Wind
+          default: "36637"
+          selector: {text: {}}
+        moon_icons:
+          name: Mond-Icons (8 IDs, Neumond bis abnehmende Sichel)
+          description: Kommagetrennt. Reihenfolge bei Bedarf anpassen.
+          default: "2318,2319,2320,2321,2314,2315,2316,2317"
+          selector: {text: {}}
 
 mode: single
 max_exceeded: silent
@@ -99,6 +204,17 @@ variables:
   app_name: !input app_name
   update_minutes: !input update_minutes
   stale_minutes: !input stale_minutes
+  unit_mode: !input unit_mode
+  text_offset_x: !input text_offset_x
+  show_weather_icon: !input show_weather_icon
+  weather_icon_x: !input weather_icon_x
+  show_moon: !input show_moon
+  moon_icon_x: !input moon_icon_x
+  forecast_hours: !input forecast_hours
+  forecast_start_x: !input forecast_start_x
+  forecast_y: !input forecast_y
+  thresholds: !input thresholds
+  colors: !input colors
   i_clear: !input icon_clear
   i_partly: !input icon_partly
   i_cloudy: !input icon_cloudy
@@ -140,16 +256,15 @@ action:
       qos: 0
       retain: false
       payload: >-
-        {% macro col(t) -%}
-          {%- if t < -10 -%}#8000FF
-          {%- elif t < 0 -%}#2020FF
-          {%- elif t < 8 -%}#00AAFF
-          {%- elif t < 18 -%}#00DD55
-          {%- elif t < 25 -%}#FFFF00
-          {%- elif t < 30 -%}#FF8800
-          {%- else -%}#FF0000
-          {%- endif -%}
+        {% macro col(t, th, cl) -%}
+          {%- set n = namespace(i=0) -%}
+          {%- for x in th -%}
+            {%- if t >= x -%}{%- set n.i = loop.index -%}{%- endif -%}
+          {%- endfor -%}
+          {{- cl[n.i] if n.i < cl | length else cl[-1] -}}
         {%- endmacro %}
+        {% set th = thresholds.split(',') | map('trim') | map('float') | list %}
+        {% set cl = colors.split(',') | map('trim') | list %}
         {% set cur = states(temp_entity) | float(0) %}
         {% set st = states(weather_entity) %}
         {% set icon_map = {
@@ -163,20 +278,27 @@ action:
         {% set moons = moon_icons.split(',') | map('trim') | list %}
         {% set age = ((as_timestamp(now()) - 947182440) / 86400) % 29.530588853 %}
         {% set m_idx = ((age / 29.530588853 * 8) | round(0) | int) % 8 %}
+        {% set icons = namespace(l=[]) %}
+        {% if show_weather_icon %}
+          {% set icons.l = icons.l + [{'icon': w_icon, 'x': weather_icon_x | int(0), 'y': 0}] %}
+        {% endif %}
+        {% if show_moon %}
+          {% set icons.l = icons.l + [{'icon': moons[m_idx], 'x': moon_icon_x | int(24), 'y': 0}] %}
+        {% endif %}
         {% set fl = (fc[weather_entity]['forecast'] if fc is defined and fc
-                     and weather_entity in fc else [])[:15] %}
+                     and weather_entity in fc else [])[:(forecast_hours | int(0))] %}
         {% set ns = namespace(d=[]) %}
         {% for f in fl %}
-          {% set ns.d = ns.d + [['pixel', 8 + loop.index0, 7,
-                                 col(f.temperature | float(0)) | trim]] %}
+          {% set ns.d = ns.d + [['pixel', (forecast_start_x | int(8)) + loop.index0,
+                                 forecast_y | int(7),
+                                 col(f.temperature | float(0), th, cl) | trim]] %}
         {% endfor %}
+        {% set unit = '' if unit_mode == 'none' else unit_mode %}
         {{ {
-          'text': (cur | round(0) | int) | string,
-          'textColor': col(cur) | trim,
-          'icons': [
-            {'icon': w_icon, 'x': 0, 'y': 0},
-            {'icon': moons[m_idx], 'x': 24, 'y': 0}
-          ],
+          'text': ((cur | round(0) | int) | string) ~ unit,
+          'textColor': col(cur, th, cl) | trim,
+          'textOffsetX': text_offset_x | int(0),
+          'icons': icons.l,
           'draw': ns.d,
           'lifetimeMs': (stale_minutes | int(20)) * 60000,
           'lifetimeExpiry': 'mark'
